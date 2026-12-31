@@ -12,6 +12,7 @@ use shared::{
         BaseModel, ByUuid, UpdatableModel,
         egg_configuration::{EggConfiguration, EggConfigurationTarget},
         invalidate_cache_keys,
+        nest::Nest,
         nest_egg::NestEgg,
         nest_egg_variable::NestEggVariable,
         server::{
@@ -269,7 +270,8 @@ mod get_index {
             let Some(egg) = NestEgg::by_uuid_optional(&state.database, target.egg).await? else {
                 continue;
             };
-            let nest = egg.nest.fetch_cached(&state.database).await?;
+            // Works on both panel 1.2.11 (egg.nest is Fetchable) and 1.3.0 (eager Nest).
+            let nest = Nest::by_uuid_cached(&state.database, egg.nest.uuid).await?;
             let configuration = EggConfiguration::merge(
                 &egg_configurations,
                 &EggConfigurationTarget::new(&egg, &node),
@@ -280,7 +282,7 @@ mod get_index {
                 name: egg.name.clone(),
                 description: egg.description.clone(),
                 nest_uuid: nest.uuid,
-                nest_name: nest.name,
+                nest_name: nest.name.clone(),
                 startup_commands: named(&egg.startup_commands),
                 docker_images: named(&egg.docker_images),
                 allow_custom_startup_command: configuration
@@ -306,12 +308,13 @@ mod get_index {
             ServerBackup::count_by_server_uuid(&state.database, server.uuid).await?,
         );
 
+        let current_nest = Nest::by_uuid_cached(&state.database, server.egg.nest.uuid).await?;
         ApiResponse::new_serialized(IndexResponse {
             current_egg: CurrentEgg {
                 uuid: server.egg.uuid,
                 name: server.egg.name.clone(),
                 description: server.egg.description.clone(),
-                nest_name: server.nest.name.clone(),
+                nest_name: current_nest.name.clone(),
                 appearance: config.appearance(server.egg.uuid),
             },
             eggs,
