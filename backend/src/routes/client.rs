@@ -269,7 +269,7 @@ mod get_index {
             let Some(egg) = NestEgg::by_uuid_optional(&state.database, target.egg).await? else {
                 continue;
             };
-            let nest = egg.nest.fetch_cached(&state.database).await?;
+            let nest = &egg.nest;
             let configuration = EggConfiguration::merge(
                 &egg_configurations,
                 &EggConfigurationTarget::new(&egg, &node),
@@ -280,7 +280,7 @@ mod get_index {
                 name: egg.name.clone(),
                 description: egg.description.clone(),
                 nest_uuid: nest.uuid,
-                nest_name: nest.name,
+                nest_name: nest.name.clone(),
                 startup_commands: named(&egg.startup_commands),
                 docker_images: named(&egg.docker_images),
                 allow_custom_startup_command: configuration
@@ -311,7 +311,7 @@ mod get_index {
                 uuid: server.egg.uuid,
                 name: server.egg.name.clone(),
                 description: server.egg.description.clone(),
-                nest_name: server.nest.name.clone(),
+                nest_name: server.egg.nest.name.clone(),
                 appearance: config.appearance(server.egg.uuid),
             },
             eggs,
